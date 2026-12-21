@@ -1,0 +1,259 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Biblioteka Mądrości</title>
+    <link rel="stylesheet" href="{% static 'wisdom/biblioteka.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+
+<body class="bg-[#f8f7f2] font-sans text-[#102b42] antialiased">
+
+    <!-- Pasek nawigacji -->
+    <header class="border-b border-stone-200 bg-[#fffefa]">
+        <nav class="mx-auto flex flex-wrap max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-8 sm:py-5">
+            <a href="{% url 'home' %}"
+                class="flex items-center gap-2 font-serif text-lg font-bold leading-tight tracking-tight sm:gap-3 sm:text-3xl">
+                <svg class="size-9 shrink-0 text-[#ad742e] sm:size-11" viewBox="0 0 40 40" fill="none"
+                    stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                    <path
+                        d="M20 34Q13 28 3 29V10Q12 10 20 17Q28 10 37 10V29Q27 28 20 34ZM20 17V34M7 6Q14 7 20 13Q26 7 33 6M7 16Q12 16 16 20M24 20Q28 16 33 16" />
+                </svg>
+                Biblioteka Mądrości
+            </a>
+            <div class="flex flex-wrap items-center gap-3 text-sm font-semibold">
+                <a href="#kolekcja" class="hidden hover:text-amber-800 sm:block">Moje cytaty</a>
+                {% include 'wisdom/weather_button.html' %}
+                {% if perms.wisdom.add_quote %}
+                <a href="#dodaj"
+                    class="flex items-center gap-1 rounded-xl bg-[#102b42] px-3 py-3 text-xs text-white transition hover:bg-[#244865] sm:gap-2 sm:px-5 sm:text-sm">
+                    <span class="text-xl leading-4" aria-hidden="true">+</span> Dodaj cytat
+                </a>
+                {% endif %}
+                {% if user.is_authenticated %}
+
+                <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+
+                    <button type="submit" class="rounded-xl bg-red-600 px-5 py-3
+                                   text-sm font-semibold text-white
+                                   transition-all duration-150
+                                   hover:bg-red-700 active:scale-95">
+                        Wyloguj się: {{ user.username }}
+                    </button>
+                </form>
+                {% else %}
+
+                <a href="{% url 'login' %}?next={% url 'home' %}" class="rounded-xl bg-emerald-600 px-5 py-3
+                              text-sm font-semibold text-white
+                              transition-all duration-150
+                              hover:bg-emerald-700 active:scale-95">
+                    Zaloguj się
+                </a>
+
+                {% endif %}
+
+            </div>
+
+        </nav>
+
+    </header>
+
+    <main class="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
+
+        <!-- Wyróżniony cytat. Gdy baza jest pusta, pokazujemy zaproszenie. -->
+        <section
+            class="relative isolate flex min-h-80 items-end overflow-hidden rounded-3xl bg-[#0b2137] px-6 pt-36 pb-8 text-white shadow-lg shadow-slate-900/10 sm:items-center sm:px-12 sm:py-12 lg:px-16">
+            <img src="{% static 'wisdom/gory.webp' %}" alt=""
+                class="absolute inset-0 -z-20 size-full object-cover object-[78%_center] sm:object-[62%_center] lg:object-center">
+            <div
+                class="absolute inset-0 -z-10 bg-linear-to-t from-[#091f34] via-[#091f34]/70 to-transparent sm:bg-linear-to-r sm:via-[#091f34]/65 sm:to-transparent sm:to-70%">
+            </div>
+            <div class="min-w-0 sm:w-3/5">
+                <p class="mb-5 flex items-center gap-3 text-xs font-bold tracking-[0.2em] text-[#ffda98] uppercase">
+                    <span aria-hidden="true" class="font-serif text-6xl leading-3 translate-y-2">“</span>
+                    {% if cytaty %}Z kolekcji{% else %}Twoja kolekcja{% endif %}
+                    <span class="h-px w-12 bg-[#ffda98]/60"></span>
+                </p>
+                {% if cytaty %}
+                <h1 id="quote_content"
+                    class="font-serif text-4xl leading-[1.13] tracking-tight text-balance wrap-anywhere sm:text-5xl lg:text-6xl">
+                    {{ cytaty.0.content|truncatechars:105 }}</h1>
+                <p id="quote_author" class="mt-5 font-serif text-xl text-[#ffdda8] italic wrap-anywhere sm:text-2xl">
+                    — {{ cytaty.0.author }}
+                </p>
+
+                <button type="button" id="random_quote" class="mt-5 flex cursor-pointer items-center gap-2
+           rounded-xl bg-white px-6 py-3
+           text-sm font-semibold text-slate-900
+           shadow-lg transition-all duration-150
+           hover:bg-amber-100 hover:shadow-xl
+           active:scale-95 active:translate-y-1
+           active:shadow-none">
+
+                    🎲 Losuj cytat
+
+                </button>
+                {% else %}
+                <h1 class="font-serif text-4xl tracking-tight sm:text-5xl">Zacznij od jednej myśli.</h1>
+                <p class="mt-4 text-stone-100">Zapisz cytat, do którego chcesz wracać.</p>
+
+                {% endif %}
+            </div>
+        </section>
+
+        <div class="mt-9 grid items-start gap-8 lg:grid-cols-[1.75fr_1fr] lg:gap-10">
+
+            <!-- READ. Jedna karta powstaje dla każdego cytatu z bazy. -->
+            <section id="kolekcja" class="min-w-0 scroll-mt-6">
+                <h2 class="mb-5 flex items-center gap-3 font-serif text-3xl tracking-tight sm:text-4xl">
+                    Moje cytaty
+                    <span class="rounded-full bg-[#ece9df] px-3 py-1 font-sans text-sm font-semibold text-slate-600">
+                        {{ cytaty|length }}</span>
+
+                </h2>
+
+                <div class="grid gap-4">
+                    {% for cytat in cytaty %}
+                    <article
+                        class="min-w-0 rounded-2xl border border-[#e4e0d6] bg-[#fffefa] p-6 shadow-sm shadow-slate-900/5 transition hover:border-[#d3b88a] sm:px-8">
+                        <div class="flex items-center justify-between gap-3">
+                            <span
+                                class="rounded-full bg-[#f7eddc] px-3 py-1 text-xs font-semibold text-[#88531d] wrap-anywhere">
+                                {{ cytat.category }}
+                            </span>
+                            <span aria-hidden="true"
+                                class="translate-y-2 font-serif text-6xl leading-5 text-[#caa066]">”</span>
+                        </div>
+                        <blockquote
+                            class="my-4 font-serif text-2xl leading-snug whitespace-pre-line wrap-anywhere sm:text-[1.7rem]">
+                            {{ cytat.content }}</blockquote>
+                        <p class="flex items-center gap-3 text-sm font-semibold text-slate-600 wrap-anywhere">
+                            <span class="h-0.5 w-6 shrink-0 bg-[#ba8746]"></span>{{ cytat.author }}
+                        </p>
+
+                        <div class="flex items-center gap-4 mt-5">
+
+                            {% if perms.wisdom.change_quote %}
+
+                            <a href="{% url 'edit_quote' cytat.id %}" class="text-sm font-semibold text-slate-600">
+                                ✏️ Edytuj
+                            </a>
+                            {% endif %}
+
+                            {% if perms.wisdom.delete_quote %}
+                            <form method="POST" action="{% url 'delete_quote' cytat.id %}">
+                                {% csrf_token %}
+
+                                <button type="submit" class="text-sm font-semibold text-slate-600">
+                                    🗑 Usuń
+                                </button>
+                            </form>
+
+                            {% endif %}
+                        </div>
+
+                    </article>
+                    {% empty %}
+                    <p class="rounded-2xl border border-dashed border-stone-300 p-7 text-slate-600">
+                        Nie masz jeszcze cytatów. <a href="#dodaj"
+                            class="font-semibold underline underline-offset-4">Dodaj pierwszy cytat</a>
+                    </p>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <!-- CREATE. Te same nazwy pól, które odbiera funkcja home(). -->
+
+            <section id="dodaj"
+                class="min-w-0 scroll-mt-6 rounded-2xl border border-stone-200 bg-white p-6 shadow-lg shadow-slate-900/5 sm:p-8 lg:sticky lg:top-6">
+                <h2 class="mb-6 flex items-center gap-3 font-serif text-3xl tracking-tight">
+                    <svg class="size-7 text-[#ad742e]" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 21 17 7M6 18v-7l7-7a5 5 0 0 1 7 7l-7 7H6ZM11 13h7M3 22h17" />
+                    </svg>
+                    Dodaj cytat
+                </h2>
+                <form method="post" class="space-y-5">
+                    {% csrf_token %}
+                    <fieldset {% if not perms.wisdom.add_quote %}disabled{% endif %}>
+                        <div>
+                            <label for="content" class="mb-2 block text-sm font-semibold">Treść cytatu</label>
+                            <textarea id="content" name="content" rows="4" maxlength="1000" required
+                                placeholder="Wpisz myśl, którą chcesz zachować…"
+                                class="block w-full resize-y rounded-xl border border-stone-300 bg-stone-50 p-3 placeholder:text-slate-500 focus:bg-white focus:outline-2 focus:outline-[#ae7c3d]"></textarea>
+                        </div>
+                        <div>
+                            <label for="author" class="mb-2 block text-sm font-semibold">Autor</label>
+                            <input id="author" name="author" type="text" maxlength="100" required
+                                placeholder="np. Sokrates"
+                                class="w-full rounded-xl border border-stone-300 bg-stone-50 p-3 placeholder:text-slate-500 focus:bg-white focus:outline-2 focus:outline-[#ae7c3d]">
+                        </div>
+                        <div>
+                            <label for="category" class="mb-2 block text-sm font-semibold">Kategoria</label>
+                            <input id="category" name="category" type="text" maxlength="50" required
+                                placeholder="np. Filozofia"
+                                class="w-full rounded-xl border border-stone-300 bg-stone-50 p-3 placeholder:text-slate-500 focus:bg-white focus:outline-2 focus:outline-[#ae7c3d]">
+                        </div>
+                    </fieldset>
+
+                    {% if perms.wisdom.add_quote %}
+                    <button type="submit"
+                        class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#102b42] py-3.5 font-semibold text-white transition hover:bg-[#244865]">
+                        <svg class="size-5 text-[#ffda98]" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M5 4Q5 3 7 3H17Q19 3 19 5V21L12 16L5 21Z" />
+                        </svg>
+                        Zapisz cytat
+                    </button>
+                    {% elif user.is_authenticated %}
+                    <p>To konto nie ma uprawnień do dodawania cytatów.</p>
+                    {% else %}
+
+                    <a href="{% url 'login' %}?next={% url 'home' %}" class="mt-5 flex w-full items-center justify-center gap-2
+                                  rounded-xl bg-slate-800 px-5 py-3
+                                  text-sm font-semibold text-white
+                                  transition-all duration-150
+                                  hover:bg-slate-700 active:scale-95">
+
+                        🔒 Zaloguj się, aby dodać cytat
+
+                    </a>
+
+                    {% endif %}
+                </form>
+            </section>
+
+        </div>
+        <footer
+            class="mt-12 flex flex-wrap justify-between gap-4 border-t border-stone-300 pt-5 text-sm text-slate-600">
+            <span>Biblioteka Mądrości · Paweł Sikora</span>
+            <a href="#" class="hover:underline">Wróć na górę ↑</a>
+        </footer>
+    </main>
+
+    <script>
+        const button = document.getElementById('random_quote');
+
+        if (button) {
+            button.addEventListener('click', async function () {
+
+                const response = await fetch('/api/quotes/');
+                const quotes = await response.json();
+
+                const randomIndex = Math.floor(Math.random() * quotes.length);
+
+                const randomQuote = quotes[randomIndex];
+                document.getElementById('quote_content').textContent = randomQuote.content;
+
+                document.getElementById('quote_author').textContent = '— ' + randomQuote.author;
+
+            });
+        }
+    </script>
+</body>
+
+</html>
